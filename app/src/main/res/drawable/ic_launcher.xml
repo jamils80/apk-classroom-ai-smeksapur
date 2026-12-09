@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Layer 1: Papan Hijau Google Classroom & Bintang AI -->
+    <item android:drawable="@drawable/bg_classroom_ai" />
+
+    <!-- Layer 2: Logo SMKN 1 Purwoasri di Tengah Papan -->
+    <item
+        android:top="28dp"
+        android:bottom="28dp"
+        android:left="28dp"
+        android:right="28dp">
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/logo_sekolah" />
+    </item>
+</layer-list>
