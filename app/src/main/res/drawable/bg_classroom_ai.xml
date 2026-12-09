@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Latar Belakang Biru Tua Modern -->
+    <path
+        android:fillColor="#0D6EFD"
+        android:pathData="M24,0 L84,0 Q108,0 108,24 L108,84 Q108,108 84,108 L24,108 Q0,108 0,84 L0,24 Q0,0 24,0 Z" />
+
+    <!-- Bingkai Papan Tulis Google Classroom (Hijau & Garis Kuning-Putih) -->
+    <path
+        android:fillColor="#198754"
+        android:strokeColor="#FACC15"
+        android:strokeWidth="3.5"
+        android:pathData="M16,22 L92,22 Q96,22 96,26 L96,82 Q96,86 92,86 L16,86 Q12,86 12,82 L12,26 Q12,22 16,22 Z" />
+
+    <!-- Kapur / Penanda Bawah Papan Classroom -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,80 L84,80 L84,84 L62,84 Z" />
+
+    <!-- Kilau Bintang AI di Pojok Kanan Atas -->
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M86,10 L88.5,17.5 L96,20 L88.5,22.5 L86,30 L83.5,22.5 L76,20 L83.5,17.5 Z" />
+    <path
+        android:fillColor="#FEF08A"
+        android:pathData="M73,7 L74.2,10.8 L78,12 L74.2,13.2 L73,17 L71.8,13.2 L68,12 L71.8,10.8 Z" />
+</vector>
