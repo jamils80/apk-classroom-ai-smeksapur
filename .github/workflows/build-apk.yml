@@ -22,6 +22,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Download Logo SMKN 1 Purwoasri dari Google Drive
+        run: |
+          mkdir -p app/src/main/res/drawable
+          curl -fL "https://drive.google.com/thumbnail?id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db&sz=w512" -o app/src/main/res/drawable/logo_sekolah.png
+
       - name: Generate Gradle Wrapper
         run: |
           gradle wrapper --gradle-version 8.5
