@@ -1,0 +1,57 @@
+package id.sch.smkn1purwoasri.classroomai;
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsIntent;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
+    private boolean hasLaunched = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        launchClassroomAI();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (hasLaunched) {
+            finish();
+        }
+    }
+
+    private void launchClassroomAI() {
+        hasLaunched = true;
+        Uri uri = Uri.parse(TARGET_URL);
+
+        CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
+                .setToolbarColor(Color.parseColor("#0D6EFD"))
+                .build();
+
+        CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                .setDefaultColorSchemeParams(colorParams)
+                .setShowTitle(true)
+                .setUrlBarHidingEnabled(true)
+                .build();
+
+        try {
+            customTabsIntent.intent.setPackage("com.android.chrome");
+            customTabsIntent.launchUrl(this, uri);
+        } catch (Exception e) {
+            try {
+                customTabsIntent.intent.setPackage(null);
+                customTabsIntent.launchUrl(this, uri);
+            } catch (Exception ex) {
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, uri);
+                startActivity(browserIntent);
+            }
+        }
+    }
+}
