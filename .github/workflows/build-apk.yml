@@ -22,8 +22,20 @@ jobs:
       - name: Siapkan Struktur Proyek & Ikon Gabungan
         run: |
           mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/drawable-nodpi
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/java/id/sch/smkn1purwoasri/classroomai
+
+          # 0. Cari file gambar logo, konversi ke logo_sekolah.png, dan bersihkan nama file berspasi
+          FOUND_LOGO=$(find . -maxdepth 5 -type f \( -iname "*logo*.png" -o -iname "*logo*.jpg" -o -iname "*logo*.jpeg" \) | head -n 1)
+          if [ -n "$FOUND_LOGO" ]; then
+            echo "Logo ditemukan di: $FOUND_LOGO"
+            convert "$FOUND_LOGO" -resize 256x256 /tmp/logo_sekolah.png
+            rm -rf app/src/main/res/drawable-nodpi/*
+            mv /tmp/logo_sekolah.png app/src/main/res/drawable-nodpi/logo_sekolah.png
+          elif [ ! -f app/src/main/res/drawable-nodpi/logo_sekolah.png ]; then
+            python3 -c 'import zlib,struct; raw=b"\x00\x00\x00\x00\x00"; ihdr=struct.pack("!IIBBBBB",1,1,8,6,0,0,0); c=lambda t,d: struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff); open("app/src/main/res/drawable-nodpi/logo_sekolah.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",ihdr)+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))'
+          fi
 
           # 1. Vector Latar Papan Classroom + Bintang AI
           cat << 'EOF' > app/src/main/res/drawable/bg_classroom_ai.xml
