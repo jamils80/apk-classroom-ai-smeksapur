@@ -19,47 +19,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Siapkan Struktur Proyek & Ikon Sekolah Valid
+      - name: Siapkan Struktur Proyek & Ikon Gabungan
         run: |
-          rm -rf app/src/main/res/drawable* app/src/main/res/mipmap*
           mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/java/id/sch/smkn1purwoasri/classroomai
 
-          # 1. Unduh & Konversi Logo ke PNG Murni dengan Python
-          python3 - << 'PY'
-          import urllib.request, subprocess, os, zlib, struct
-
-          out_path = "app/src/main/res/drawable/logo_sekolah.png"
-          urls = [
-              "https://drive.google.com/thumbnail?id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db&sz=w512",
-              "https://drive.google.com/uc?export=download&id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db"
-          ]
-          downloaded = False
-          for u in urls:
-              try:
-                  req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
-                  data = urllib.request.urlopen(req, timeout=15).read()
-                  if data[:8] == b'\x89PNG\r\n\x1a\n' or data[:2] == b'\xff\xd8':
-                      with open("raw_logo", "wb") as f:
-                          f.write(data)
-                      subprocess.run(["convert", "raw_logo", "-resize", "220x220", out_path], check=False)
-                      if os.path.exists(out_path):
-                          downloaded = True
-                          break
-              except Exception as e:
-                  print("Skip URL:", e)
-
-          if not downloaded:
-              raw = b'\x00\x00\x00\x00\x00'
-              ihdr = struct.pack('!IIBBBBB', 1, 1, 8, 6, 0, 0, 0)
-              def chunk(t, d):
-                  return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t + d) & 0xffffffff)
-              with open(out_path, "wb") as f:
-                  f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
-          PY
-
-          # 2. Vector Latar Papan Classroom + Bintang AI
+          # 1. Vector Latar Papan Classroom + Bintang AI
           cat << 'EOF' > app/src/main/res/drawable/bg_classroom_ai.xml
           <?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -84,24 +50,24 @@ jobs:
           </vector>
           EOF
 
-          # 3. Gabungan Ikon Launcher
+          # 2. Gabungan Ikon Launcher (Papan Classroom + Logo Sekolah di Tengah)
           cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
           <?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
               <item android:drawable="@drawable/bg_classroom_ai" />
               <item
-                  android:top="26dp"
-                  android:bottom="26dp"
-                  android:left="26dp"
-                  android:right="26dp">
+                  android:top="24dp"
+                  android:bottom="24dp"
+                  android:left="24dp"
+                  android:right="24dp">
                   <bitmap
-                      android:gravity="center"
+                      android:gravity="fill"
                       android:src="@drawable/logo_sekolah" />
               </item>
           </layer-list>
           EOF
 
-          # 4. Strings & Manifest
+          # 3. Strings & Manifest
           cat << 'EOF' > app/src/main/res/values/strings.xml
           <resources>
               <string name="app_name">Classroom AI</string>
@@ -138,7 +104,7 @@ jobs:
           </manifest>
           EOF
 
-          # 5. MainActivity.java
+          # 4. MainActivity.java
           cat << 'EOF' > app/src/main/java/id/sch/smkn1purwoasri/classroomai/MainActivity.java
           package id.sch.smkn1purwoasri.classroomai;
 
@@ -194,7 +160,7 @@ jobs:
           }
           EOF
 
-          # 6. File Konfigurasi Gradle Bersih (Kompatibel Gradle 8.5)
+          # 5. File Konfigurasi Gradle Bersih
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
