@@ -19,11 +19,186 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Accept Android SDK Licenses
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-
-      - name: Siapkan Konfigurasi Gradle Bersih
+      - name: Siapkan Struktur Proyek & Ikon Sekolah Valid
         run: |
+          rm -rf app/src/main/res/drawable* app/src/main/res/mipmap*
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/java/id/sch/smkn1purwoasri/classroomai
+
+          # 1. Unduh & Konversi Logo ke PNG Murni dengan Python
+          python3 - << 'PY'
+          import urllib.request, subprocess, os
+
+          out_path = "app/src/main/res/drawable/logo_sekolah.png"
+          urls = [
+              "https://drive.google.com/thumbnail?id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db&sz=w512",
+              "https://drive.google.com/uc?export=download&id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db"
+          ]
+          downloaded = False
+          for u in urls:
+              try:
+                  req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+                  data = urllib.request.urlopen(req, timeout=15).read()
+                  if data[:8] == b'\x89PNG\r\n\x1a\n' or data[:2] == b'\xff\xd8':
+                      with open("raw_logo", "wb") as f:
+                          f.write(data)
+                      subprocess.run(["convert", "raw_logo", "-resize", "220x220", out_path], check=False)
+                      if os.path.exists(out_path):
+                          downloaded = True
+                          break
+              except Exception as e:
+                  print("Skip URL:", e)
+
+          if not downloaded:
+              # Fallback PNG transparan valid 1x1 jika Drive diblokir
+              import zlib, struct
+              def make_png():
+                  raw = b'\x00\x00\x00\x00\x00'
+                  ihdr = struct.pack('!IIBBBBB', 1, 1, 8, 6, 0, 0, 0)
+                  def chunk(t, d):
+                      return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t + d) & 0xffffffff)
+                  return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+              with open(out_path, "wb") as f:
+                  f.write(make_png())
+          PY
+
+          # 2. Vector Latar Papan Classroom + Bintang AI
+          cat << 'EOF' > app/src/main/res/drawable/bg_classroom_ai.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#0D6EFD"
+                  android:pathData="M24,0 L84,0 Q108,0 108,24 L108,84 Q108,108 84,108 L24,108 Q0,108 0,84 L0,24 Q0,0 24,0 Z" />
+              <path
+                  android:fillColor="#198754"
+                  android:strokeColor="#FACC15"
+                  android:strokeWidth="3.5"
+                  android:pathData="M16,22 L92,22 Q96,22 96,26 L96,82 Q96,86 92,86 L16,86 Q12,86 12,82 L12,26 Q12,22 16,22 Z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M62,80 L84,80 L84,84 L62,84 Z" />
+              <path
+                  android:fillColor="#FACC15"
+                  android:pathData="M86,10 L88.5,17.5 L96,20 L88.5,22.5 L86,30 L83.5,22.5 L76,20 L83.5,17.5 Z" />
+          </vector>
+          EOF
+
+          # 3. Gabungan Ikon Launcher
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@drawable/bg_classroom_ai" />
+              <item
+                  android:top="26dp"
+                  android:bottom="26dp"
+                  android:left="26dp"
+                  android:right="26dp">
+                  <bitmap
+                      android:gravity="center"
+                      android:src="@drawable/logo_sekolah" />
+              </item>
+          </layer-list>
+          EOF
+
+          # 4. Strings & Manifest
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Classroom AI</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <queries>
+                  <intent>
+                      <action android:name="android.support.customtabs.action.CustomTabsService" />
+                  </intent>
+              </queries>
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="@string/app_name"
+                  android:roundIcon="@drawable/ic_launcher"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Translucent.NoTitleBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          # 5. MainActivity.java
+          cat << 'EOF' > app/src/main/java/id/sch/smkn1purwoasri/classroomai/MainActivity.java
+          package id.sch.smkn1purwoasri.classroomai;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import androidx.browser.customtabs.CustomTabColorSchemeParams;
+          import androidx.browser.customtabs.CustomTabsIntent;
+
+          public class MainActivity extends Activity {
+              private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
+              private boolean hasLaunched = false;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  launchClassroomAI();
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (hasLaunched) {
+                      finish();
+                  }
+              }
+
+              private void launchClassroomAI() {
+                  hasLaunched = true;
+                  Uri uri = Uri.parse(TARGET_URL);
+                  CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
+                          .setToolbarColor(Color.parseColor("#0D6EFD"))
+                          .build();
+                  CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                          .setDefaultColorSchemeParams(colorParams)
+                          .setShowTitle(true)
+                          .setUrlBarHidingEnabled(true)
+                          .build();
+                  try {
+                      customTabsIntent.intent.setPackage("com.android.chrome");
+                      customTabsIntent.launchUrl(this, uri);
+                  } catch (Exception e) {
+                      try {
+                          customTabsIntent.intent.setPackage(null);
+                          customTabsIntent.launchUrl(this, uri);
+                      } catch (Exception ex) {
+                          startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                      }
+                  }
+              }
+          }
+          EOF
+
+          # 6. File Konfigurasi Gradle Bersih
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
@@ -54,16 +229,13 @@ jobs:
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           EOF
 
-          mkdir -p app
           cat << 'EOF' > app/build.gradle
           plugins {
               id 'com.android.application'
           }
-
           android {
               namespace 'id.sch.smkn1purwoasri.classroomai'
               compileSdk 34
-
               defaultConfig {
                   applicationId "id.sch.smkn1purwoasri.classroomai"
                   minSdk 23
@@ -71,39 +243,27 @@ jobs:
                   versionCode 1
                   versionName "1.0"
               }
-
               buildTypes {
                   release {
                       minifyEnabled false
                   }
               }
-
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
-
           dependencies {
               implementation 'androidx.browser:browser:1.7.0'
               implementation 'androidx.annotation:annotation:1.7.1'
           }
           EOF
 
-      - name: Download & Validasi Logo SMKN 1 Purwoasri
-        run: |
-          mkdir -p app/src/main/res/drawable
-          curl -fL "https://drive.google.com/uc?export=download&id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db" -o app/src/main/res/drawable/logo_sekolah.png || true
-          if ! file app/src/main/res/drawable/logo_sekolah.png | grep -qiE "PNG|JPEG|image"; then
-            curl -fL "https://drive.google.com/thumbnail?id=1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db&sz=w512" -o app/src/main/res/drawable/logo_sekolah.png || true
-          fi
-
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug
 
       - name: Rename APK Output
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
