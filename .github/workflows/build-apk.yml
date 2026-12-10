@@ -28,7 +28,7 @@ jobs:
 
           # 1. Unduh & Konversi Logo ke PNG Murni dengan Python
           python3 - << 'PY'
-          import urllib.request, subprocess, os
+          import urllib.request, subprocess, os, zlib, struct
 
           out_path = "app/src/main/res/drawable/logo_sekolah.png"
           urls = [
@@ -51,16 +51,12 @@ jobs:
                   print("Skip URL:", e)
 
           if not downloaded:
-              # Fallback PNG transparan valid 1x1 jika Drive diblokir
-              import zlib, struct
-              def make_png():
-                  raw = b'\x00\x00\x00\x00\x00'
-                  ihdr = struct.pack('!IIBBBBB', 1, 1, 8, 6, 0, 0, 0)
-                  def chunk(t, d):
-                      return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t + d) & 0xffffffff)
-                  return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+              raw = b'\x00\x00\x00\x00\x00'
+              ihdr = struct.pack('!IIBBBBB', 1, 1, 8, 6, 0, 0, 0)
+              def chunk(t, d):
+                  return struct.pack('!I', len(d)) + t + d + struct.pack('!I', zlib.crc32(t + d) & 0xffffffff)
               with open(out_path, "wb") as f:
-                  f.write(make_png())
+                  f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
           PY
 
           # 2. Vector Latar Papan Classroom + Bintang AI
@@ -198,7 +194,7 @@ jobs:
           }
           EOF
 
-          # 6. File Konfigurasi Gradle Bersih
+          # 6. File Konfigurasi Gradle Bersih (Kompatibel Gradle 8.5)
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
@@ -259,8 +255,20 @@ jobs:
           }
           EOF
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Setup Gradle 8.5 & Build Debug APK
+        run: |
+          mkdir -p gradle/wrapper
+          curl -fL "https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
+          cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
+          distributionBase=GRADLE_USER_HOME
+          distributionPath=wrapper/dists
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.5-bin.zip
+          zipStoreBase=GRADLE_USER_HOME
+          zipStorePath=wrapper/dists
+          EOF
+          curl -fL "https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradlew" -o gradlew
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Rename APK Output
         run: cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur.apk
