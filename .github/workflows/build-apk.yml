@@ -19,6 +19,44 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Unduh & Validasi Logo SMK dari Google Drive
+        run: |
+          mkdir -p /tmp/logo_work
+          DRIVE_ID="1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db"
+          
+          # Unduh dari Google Drive (mencoba endpoint usercontent & uc export)
+          curl -fL -A "Mozilla/5.0" "https://drive.usercontent.google.com/download?id=${DRIVE_ID}&export=download&confirm=t" -o /tmp/logo_work/raw_logo || true
+          
+          # Jika hasil unduhan bukan file gambar (misal HTML), coba endpoint alternatif
+          if ! file /tmp/logo_work/raw_logo | grep -qiE "image|PNG|JPEG"; then
+            curl -fL -A "Mozilla/5.0" "https://drive.google.com/uc?export=download&id=${DRIVE_ID}" -o /tmp/logo_work/raw_logo || true
+          fi
+
+          # Gunakan Python Pillow untuk memvalidasi & konversi ke PNG 256x256 (fallback ke file repo jika offline)
+          pip install -q pillow
+          python3 - << 'EOF'
+          import os, glob
+          from PIL import Image
+
+          candidates = ["/tmp/logo_work/raw_logo"] + glob.glob("**/*logo*.png", recursive=True) + glob.glob("**/*logo*.jpg", recursive=True) + glob.glob("**/*logo*.jpeg", recursive=True)
+          saved = False
+
+          for path in candidates:
+              if os.path.isfile(path) and os.path.getsize(path) > 500:
+                  try:
+                      img = Image.open(path).convert("RGBA")
+                      img = img.resize((256, 256), Image.Resampling.LANCZOS)
+                      img.save("/tmp/logo_work/logo_sekolah.png", "PNG")
+                      print(f"BERHASIL memproses logo valid dari: {path}")
+                      saved = True
+                      break
+                  except Exception as e:
+                      print(f"Gagal memproses {path}: {e}")
+
+          if not saved:
+              raise RuntimeError("Gagal mendapatkan file logo PNG/JPG yang valid dari Google Drive maupun repositori!")
+          EOF
+
       - name: Siapkan Struktur Proyek & Ikon Gabungan
         run: |
           mkdir -p app/src/main/res/drawable
@@ -26,16 +64,9 @@ jobs:
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/java/id/sch/smkn1purwoasri/classroomai
 
-          # 0. Cari file gambar logo, konversi ke logo_sekolah.png, dan bersihkan nama file berspasi
-          FOUND_LOGO=$(find . -maxdepth 5 -type f \( -iname "*logo*.png" -o -iname "*logo*.jpg" -o -iname "*logo*.jpeg" \) | head -n 1)
-          if [ -n "$FOUND_LOGO" ]; then
-            echo "Logo ditemukan di: $FOUND_LOGO"
-            convert "$FOUND_LOGO" -resize 256x256 /tmp/logo_sekolah.png
-            rm -rf app/src/main/res/drawable-nodpi/*
-            mv /tmp/logo_sekolah.png app/src/main/res/drawable-nodpi/logo_sekolah.png
-          elif [ ! -f app/src/main/res/drawable-nodpi/logo_sekolah.png ]; then
-            python3 -c 'import zlib,struct; raw=b"\x00\x00\x00\x00\x00"; ihdr=struct.pack("!IIBBBBB",1,1,8,6,0,0,0); c=lambda t,d: struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff); open("app/src/main/res/drawable-nodpi/logo_sekolah.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",ihdr)+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))'
-          fi
+          # 0. Pasang logo sekolah hasil unduhan & validasi ke drawable-nodpi
+          rm -rf app/src/main/res/drawable-nodpi/*
+          cp /tmp/logo_work/logo_sekolah.png app/src/main/res/drawable-nodpi/logo_sekolah.png
 
           # 1. Vector Latar Papan Classroom + Bintang AI
           cat << 'EOF' > app/src/main/res/drawable/bg_classroom_ai.xml
@@ -117,142 +148,4 @@ jobs:
           EOF
 
           # 4. MainActivity.java
-          cat << 'EOF' > app/src/main/java/id/sch/smkn1purwoasri/classroomai/MainActivity.java
-          package id.sch.smkn1purwoasri.classroomai;
-
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.graphics.Color;
-          import android.net.Uri;
-          import android.os.Bundle;
-          import androidx.browser.customtabs.CustomTabColorSchemeParams;
-          import androidx.browser.customtabs.CustomTabsIntent;
-
-          public class MainActivity extends Activity {
-              private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
-              private boolean hasLaunched = false;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  launchClassroomAI();
-              }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  if (hasLaunched) {
-                      finish();
-                  }
-              }
-
-              private void launchClassroomAI() {
-                  hasLaunched = true;
-                  Uri uri = Uri.parse(TARGET_URL);
-                  CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
-                          .setToolbarColor(Color.parseColor("#0D6EFD"))
-                          .build();
-                  CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
-                          .setDefaultColorSchemeParams(colorParams)
-                          .setShowTitle(true)
-                          .setUrlBarHidingEnabled(true)
-                          .build();
-                  try {
-                      customTabsIntent.intent.setPackage("com.android.chrome");
-                      customTabsIntent.launchUrl(this, uri);
-                  } catch (Exception e) {
-                      try {
-                          customTabsIntent.intent.setPackage(null);
-                          customTabsIntent.launchUrl(this, uri);
-                      } catch (Exception ex) {
-                          startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                      }
-                  }
-              }
-          }
-          EOF
-
-          # 5. File Konfigurasi Gradle Bersih
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "ManajemenClassroomAI"
-          include ':app'
-          EOF
-
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-          }
-          EOF
-
-          cat << 'EOF' > gradle.properties
-          android.useAndroidX=true
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          EOF
-
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'id.sch.smkn1purwoasri.classroomai'
-              compileSdk 34
-              defaultConfig {
-                  applicationId "id.sch.smkn1purwoasri.classroomai"
-                  minSdk 23
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          dependencies {
-              implementation 'androidx.browser:browser:1.7.0'
-              implementation 'androidx.annotation:annotation:1.7.1'
-          }
-          EOF
-
-      - name: Setup Gradle 8.5 & Build Debug APK
-        run: |
-          mkdir -p gradle/wrapper
-          curl -fL "https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
-          cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
-          distributionBase=GRADLE_USER_HOME
-          distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.5-bin.zip
-          zipStoreBase=GRADLE_USER_HOME
-          zipStorePath=wrapper/dists
-          EOF
-          curl -fL "https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradlew" -o gradlew
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Rename APK Output
-        run: cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur.apk
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Manajemen-Classroom-AI-Smeksapur-APK
-          path: Manajemen-Classroom-AI-Smeksapur.apk
+          cat << 'EOF' > app/src/main/
