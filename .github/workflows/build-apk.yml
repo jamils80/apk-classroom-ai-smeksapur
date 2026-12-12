@@ -23,39 +23,30 @@ jobs:
         run: |
           mkdir -p /tmp/logo_work
           DRIVE_ID="1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db"
-          
-          # Unduh dari Google Drive (mencoba endpoint usercontent & uc export)
           curl -fL -A "Mozilla/5.0" "https://drive.usercontent.google.com/download?id=${DRIVE_ID}&export=download&confirm=t" -o /tmp/logo_work/raw_logo || true
-          
-          # Jika hasil unduhan bukan file gambar (misal HTML), coba endpoint alternatif
           if ! file /tmp/logo_work/raw_logo | grep -qiE "image|PNG|JPEG"; then
             curl -fL -A "Mozilla/5.0" "https://drive.google.com/uc?export=download&id=${DRIVE_ID}" -o /tmp/logo_work/raw_logo || true
           fi
-
-          # Gunakan Python Pillow untuk memvalidasi & konversi ke PNG 256x256 (fallback ke file repo jika offline)
           pip install -q pillow
-          python3 - << 'EOF'
+          python3 -c '
           import os, glob
           from PIL import Image
-
           candidates = ["/tmp/logo_work/raw_logo"] + glob.glob("**/*logo*.png", recursive=True) + glob.glob("**/*logo*.jpg", recursive=True) + glob.glob("**/*logo*.jpeg", recursive=True)
           saved = False
-
           for path in candidates:
               if os.path.isfile(path) and os.path.getsize(path) > 500:
                   try:
                       img = Image.open(path).convert("RGBA")
                       img = img.resize((256, 256), Image.Resampling.LANCZOS)
                       img.save("/tmp/logo_work/logo_sekolah.png", "PNG")
-                      print(f"BERHASIL memproses logo valid dari: {path}")
+                      print("BERHASIL memproses logo dari:", path)
                       saved = True
                       break
                   except Exception as e:
-                      print(f"Gagal memproses {path}: {e}")
-
+                      print("Gagal:", path, e)
           if not saved:
-              raise RuntimeError("Gagal mendapatkan file logo PNG/JPG yang valid dari Google Drive maupun repositori!")
-          EOF
+              raise RuntimeError("Logo tidak ditemukan atau rusak!")
+          '
 
       - name: Siapkan Struktur Proyek & Ikon Gabungan
         run: |
@@ -63,14 +54,13 @@ jobs:
           mkdir -p app/src/main/res/drawable-nodpi
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/java/id/sch/smkn1purwoasri/classroomai
-
-          # 0. Pasang logo sekolah hasil unduhan & validasi ke drawable-nodpi
           rm -rf app/src/main/res/drawable-nodpi/*
           cp /tmp/logo_work/logo_sekolah.png app/src/main/res/drawable-nodpi/logo_sekolah.png
+          python3 -c '
+          import pathlib
 
-          # 1. Vector Latar Papan Classroom + Bintang AI
-          cat << 'EOF' > app/src/main/res/drawable/bg_classroom_ai.xml
-          <?xml version="1.0" encoding="utf-8"?>
+          files = {
+              "app/src/main/res/drawable/bg_classroom_ai.xml": """<?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
               android:height="108dp"
@@ -90,12 +80,9 @@ jobs:
               <path
                   android:fillColor="#FACC15"
                   android:pathData="M86,10 L88.5,17.5 L96,20 L88.5,22.5 L86,30 L83.5,22.5 L76,20 L83.5,17.5 Z" />
-          </vector>
-          EOF
+          </vector>""",
 
-          # 2. Gabungan Ikon Launcher (Papan Classroom + Logo Sekolah di Tengah)
-          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
-          <?xml version="1.0" encoding="utf-8"?>
+              "app/src/main/res/drawable/ic_launcher.xml": """<?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
               <item android:drawable="@drawable/bg_classroom_ai" />
               <item
@@ -107,18 +94,13 @@ jobs:
                       android:gravity="fill"
                       android:src="@drawable/logo_sekolah" />
               </item>
-          </layer-list>
-          EOF
+          </layer-list>""",
 
-          # 3. Strings & Manifest
-          cat << 'EOF' > app/src/main/res/values/strings.xml
-          <resources>
+              "app/src/main/res/values/strings.xml": """<resources>
               <string name="app_name">Classroom AI</string>
-          </resources>
-          EOF
+          </resources>""",
 
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
+              "app/src/main/AndroidManifest.xml": """<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -144,8 +126,51 @@ jobs:
                       </intent-filter>
                   </activity>
               </application>
-          </manifest>
-          EOF
+          </manifest>""",
 
-          # 4. MainActivity.java
-          cat << 'EOF' > app/src/main/
+              "app/src/main/java/id/sch/smkn1purwoasri/classroomai/MainActivity.java": """package id.sch.smkn1purwoasri.classroomai;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import androidx.browser.customtabs.CustomTabColorSchemeParams;
+          import androidx.browser.customtabs.CustomTabsIntent;
+
+          public class MainActivity extends Activity {
+              private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
+              private boolean hasLaunched = false;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  launchClassroomAI();
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (hasLaunched) {
+                      finish();
+                  }
+              }
+
+              private void launchClassroomAI() {
+                  hasLaunched = true;
+                  Uri uri = Uri.parse(TARGET_URL);
+                  CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
+                          .setToolbarColor(Color.parseColor("#0D6EFD"))
+                          .build();
+                  CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                          .setDefaultColorSchemeParams(colorParams)
+                          .setShowTitle(true)
+                          .setUrlBarHidingEnabled(true)
+                          .build();
+                  try {
+                      customTabsIntent.intent.setPackage("com.android.chrome");
+                      customTabsIntent.launchUrl(this, uri);
+                  } catch (Exception e) {
+                      try {
+                          customTabsIntent.intent.setPackage(null);
+                          customTabsIntent.launch
