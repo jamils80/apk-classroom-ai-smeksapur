@@ -36,8 +36,7 @@ jobs:
           for path in candidates:
               if os.path.isfile(path) and os.path.getsize(path) > 500:
                   try:
-                      img = Image.open(path).convert("RGBA")
-                      img = img.resize((256, 256), Image.Resampling.LANCZOS)
+                      img = Image.open(path).convert("RGBA").resize((256, 256), Image.Resampling.LANCZOS)
                       img.save("/tmp/logo_work/logo_sekolah.png", "PNG")
                       print("BERHASIL memproses logo dari:", path)
                       saved = True
@@ -49,128 +48,204 @@ jobs:
           '
 
       - name: Siapkan Struktur Proyek & Ikon Gabungan
+        env:
+          PROJECT_SCRIPT: |
+            import pathlib, textwrap
+
+            files = {
+                "app/src/main/res/drawable/bg_classroom_ai.xml": """
+                <?xml version="1.0" encoding="utf-8"?>
+                <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                    android:width="108dp"
+                    android:height="108dp"
+                    android:viewportWidth="108"
+                    android:viewportHeight="108">
+                    <path android:fillColor="#0D6EFD" android:pathData="M24,0 L84,0 Q108,0 108,24 L108,84 Q108,108 84,108 L24,108 Q0,108 0,84 L0,24 Q0,0 24,0 Z" />
+                    <path android:fillColor="#198754" android:strokeColor="#FACC15" android:strokeWidth="3.5" android:pathData="M16,22 L92,22 Q96,22 96,26 L96,82 Q96,86 92,86 L16,86 Q12,86 12,82 L12,26 Q12,22 16,22 Z" />
+                    <path android:fillColor="#FFFFFF" android:pathData="M62,80 L84,80 L84,84 L62,84 Z" />
+                    <path android:fillColor="#FACC15" android:pathData="M86,10 L88.5,17.5 L96,20 L88.5,22.5 L86,30 L83.5,22.5 L76,20 L83.5,17.5 Z" />
+                </vector>
+                """,
+                "app/src/main/res/drawable/ic_launcher.xml": """
+                <?xml version="1.0" encoding="utf-8"?>
+                <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+                    <item android:drawable="@drawable/bg_classroom_ai" />
+                    <item android:top="24dp" android:bottom="24dp" android:left="24dp" android:right="24dp">
+                        <bitmap android:gravity="fill" android:src="@drawable/logo_sekolah" />
+                    </item>
+                </layer-list>
+                """,
+                "app/src/main/res/values/strings.xml": """
+                <resources>
+                    <string name="app_name">Classroom AI</string>
+                </resources>
+                """,
+                "app/src/main/AndroidManifest.xml": """
+                <?xml version="1.0" encoding="utf-8"?>
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <uses-permission android:name="android.permission.INTERNET" />
+                    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+                    <queries>
+                        <intent>
+                            <action android:name="android.support.customtabs.action.CustomTabsService" />
+                        </intent>
+                    </queries>
+                    <application
+                        android:allowBackup="true"
+                        android:icon="@drawable/ic_launcher"
+                        android:label="@string/app_name"
+                        android:roundIcon="@drawable/ic_launcher"
+                        android:supportsRtl="true"
+                        android:theme="@android:style/Theme.Translucent.NoTitleBar">
+                        <activity
+                            android:name=".MainActivity"
+                            android:exported="true"
+                            android:launchMode="singleTask">
+                            <intent-filter>
+                                <action android:name="android.intent.action.MAIN" />
+                                <category android:name="android.intent.category.LAUNCHER" />
+                            </intent-filter>
+                        </activity>
+                    </application>
+                </manifest>
+                """,
+                "app/src/main/java/id/sch/smkn1purwoasri/classroomai/MainActivity.java": """
+                package id.sch.smkn1purwoasri.classroomai;
+
+                import android.app.Activity;
+                import android.content.Intent;
+                import android.graphics.Color;
+                import android.net.Uri;
+                import android.os.Bundle;
+                import androidx.browser.customtabs.CustomTabColorSchemeParams;
+                import androidx.browser.customtabs.CustomTabsIntent;
+
+                public class MainActivity extends Activity {
+                    private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
+                    private boolean hasLaunched = false;
+
+                    @Override
+                    protected void onCreate(Bundle savedInstanceState) {
+                        super.onCreate(savedInstanceState);
+                        launchClassroomAI();
+                    }
+
+                    @Override
+                    protected void onResume() {
+                        super.onResume();
+                        if (hasLaunched) {
+                            finish();
+                        }
+                    }
+
+                    private void launchClassroomAI() {
+                        hasLaunched = true;
+                        Uri uri = Uri.parse(TARGET_URL);
+                        CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
+                                .setToolbarColor(Color.parseColor("#0D6EFD"))
+                                .build();
+                        CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                                .setDefaultColorSchemeParams(colorParams)
+                                .setShowTitle(true)
+                                .setUrlBarHidingEnabled(true)
+                                .build();
+                        try {
+                            customTabsIntent.intent.setPackage("com.android.chrome");
+                            customTabsIntent.launchUrl(this, uri);
+                        } catch (Exception e) {
+                            try {
+                                customTabsIntent.intent.setPackage(null);
+                                customTabsIntent.launchUrl(this, uri);
+                            } catch (Exception ex) {
+                                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                            }
+                        }
+                    }
+                }
+                """,
+                "settings.gradle": """
+                pluginManagement {
+                    repositories {
+                        google()
+                        mavenCentral()
+                        gradlePluginPortal()
+                    }
+                }
+                dependencyResolutionManagement {
+                    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                    repositories {
+                        google()
+                        mavenCentral()
+                    }
+                }
+                rootProject.name = "ManajemenClassroomAI"
+                include ":app"
+                """,
+                "build.gradle": """
+                plugins {
+                    id "com.android.application" version "8.2.2" apply false
+                }
+                """,
+                "gradle.properties": """
+                android.useAndroidX=true
+                org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+                """,
+                "app/build.gradle": """
+                plugins {
+                    id "com.android.application"
+                }
+                android {
+                    namespace "id.sch.smkn1purwoasri.classroomai"
+                    compileSdk 34
+                    defaultConfig {
+                        applicationId "id.sch.smkn1purwoasri.classroomai"
+                        minSdk 23
+                        targetSdk 34
+                        versionCode 1
+                        versionName "1.0"
+                    }
+                    buildTypes {
+                        release {
+                            minifyEnabled false
+                        }
+                    }
+                    compileOptions {
+                        sourceCompatibility JavaVersion.VERSION_17
+                        targetCompatibility JavaVersion.VERSION_17
+                    }
+                }
+                dependencies {
+                    implementation "androidx.browser:browser:1.7.0"
+                    implementation "androidx.annotation:annotation:1.7.1"
+                }
+                """
+            }
+
+            for path, content in files.items():
+                p = pathlib.Path(path)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(textwrap.dedent(content).strip() + "\n", encoding="utf-8")
+            print("Semua file proyek berhasil dibuat.")
         run: |
-          mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/res/drawable-nodpi
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/java/id/sch/smkn1purwoasri/classroomai
           rm -rf app/src/main/res/drawable-nodpi/*
           cp /tmp/logo_work/logo_sekolah.png app/src/main/res/drawable-nodpi/logo_sekolah.png
-          python3 -c '
-          import pathlib
+          python3 -c 'import os; exec(os.environ["PROJECT_SCRIPT"])'
 
-          files = {
-              "app/src/main/res/drawable/bg_classroom_ai.xml": """<?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path
-                  android:fillColor="#0D6EFD"
-                  android:pathData="M24,0 L84,0 Q108,0 108,24 L108,84 Q108,108 84,108 L24,108 Q0,108 0,84 L0,24 Q0,0 24,0 Z" />
-              <path
-                  android:fillColor="#198754"
-                  android:strokeColor="#FACC15"
-                  android:strokeWidth="3.5"
-                  android:pathData="M16,22 L92,22 Q96,22 96,26 L96,82 Q96,86 92,86 L16,86 Q12,86 12,82 L12,26 Q12,22 16,22 Z" />
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M62,80 L84,80 L84,84 L62,84 Z" />
-              <path
-                  android:fillColor="#FACC15"
-                  android:pathData="M86,10 L88.5,17.5 L96,20 L88.5,22.5 L86,30 L83.5,22.5 L76,20 L83.5,17.5 Z" />
-          </vector>""",
+      - name: Setup Gradle 8.5 & Build Debug APK
+        run: |
+          mkdir -p gradle/wrapper
+          curl -fL "https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
+          printf "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.5-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n" > gradle/wrapper/gradle-wrapper.properties
+          curl -fL "https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradlew" -o gradlew
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-              "app/src/main/res/drawable/ic_launcher.xml": """<?xml version="1.0" encoding="utf-8"?>
-          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:drawable="@drawable/bg_classroom_ai" />
-              <item
-                  android:top="24dp"
-                  android:bottom="24dp"
-                  android:left="24dp"
-                  android:right="24dp">
-                  <bitmap
-                      android:gravity="fill"
-                      android:src="@drawable/logo_sekolah" />
-              </item>
-          </layer-list>""",
+      - name: Rename APK Output
+        run: cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur.apk
 
-              "app/src/main/res/values/strings.xml": """<resources>
-              <string name="app_name">Classroom AI</string>
-          </resources>""",
-
-              "app/src/main/AndroidManifest.xml": """<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <queries>
-                  <intent>
-                      <action android:name="android.support.customtabs.action.CustomTabsService" />
-                  </intent>
-              </queries>
-              <application
-                  android:allowBackup="true"
-                  android:icon="@drawable/ic_launcher"
-                  android:label="@string/app_name"
-                  android:roundIcon="@drawable/ic_launcher"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Translucent.NoTitleBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:launchMode="singleTask">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>""",
-
-              "app/src/main/java/id/sch/smkn1purwoasri/classroomai/MainActivity.java": """package id.sch.smkn1purwoasri.classroomai;
-
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.graphics.Color;
-          import android.net.Uri;
-          import android.os.Bundle;
-          import androidx.browser.customtabs.CustomTabColorSchemeParams;
-          import androidx.browser.customtabs.CustomTabsIntent;
-
-          public class MainActivity extends Activity {
-              private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
-              private boolean hasLaunched = false;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  launchClassroomAI();
-              }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  if (hasLaunched) {
-                      finish();
-                  }
-              }
-
-              private void launchClassroomAI() {
-                  hasLaunched = true;
-                  Uri uri = Uri.parse(TARGET_URL);
-                  CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
-                          .setToolbarColor(Color.parseColor("#0D6EFD"))
-                          .build();
-                  CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
-                          .setDefaultColorSchemeParams(colorParams)
-                          .setShowTitle(true)
-                          .setUrlBarHidingEnabled(true)
-                          .build();
-                  try {
-                      customTabsIntent.intent.setPackage("com.android.chrome");
-                      customTabsIntent.launchUrl(this, uri);
-                  } catch (Exception e) {
-                      try {
-                          customTabsIntent.intent.setPackage(null);
-                          customTabsIntent.launch
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Manajemen-Classroom-AI-Smeksapur-APK
+          path: Manajemen-Classroom-AI-Smeksapur.apk
