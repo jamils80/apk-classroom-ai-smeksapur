@@ -11,24 +11,16 @@ import androidx.browser.customtabs.CustomTabsIntent;
 public class MainActivity extends AppCompatActivity {
 
     private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
-    private boolean hasLaunched = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         launchClassroomAI();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (hasLaunched) {
-            finish();
-        }
+        // Langsung tutup MainActivity agar setiap klik ikon APK selalu mulai dari awal dengan bersih
+        finish();
     }
 
     private void launchClassroomAI() {
-        hasLaunched = true;
         Uri uri = Uri.parse(TARGET_URL);
 
         CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
