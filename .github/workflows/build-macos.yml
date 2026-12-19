@@ -1,0 +1,128 @@
+name: Build Installer macOS Manajemen Classroom AI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Unduh & Konversi Logo SMK ke PNG (512x512)
+        run: |
+          mkdir -p mac-app/build
+          DRIVE_ID="1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db"
+          curl -fL -A "Mozilla/5.0" "https://drive.usercontent.google.com/download?id=${DRIVE_ID}&export=download&confirm=t" -o mac-app/build/raw_logo || true
+          if ! file mac-app/build/raw_logo | grep -qiE "image|PNG|JPEG"; then
+            curl -fL -A "Mozilla/5.0" "https://drive.google.com/uc?export=download&id=${DRIVE_ID}" -o mac-app/build/raw_logo || true
+          fi
+          pip3 install -q pillow
+          python3 -c '
+          from PIL import Image
+          img = Image.open("mac-app/build/raw_logo").convert("RGBA").resize((512, 512), Image.Resampling.LANCZOS)
+          img.save("mac-app/build/icon.png", "PNG")
+          print("BERHASIL membuat icon.png")
+          '
+
+      - name: Siapkan Proyek Electron untuk macOS
+        run: |
+          cat << 'EOF' > mac-app/package.json
+          {
+            "name": "manajemen-classroom-ai",
+            "version": "2.1.0",
+            "description": "Aplikasi Desktop Manajemen Classroom AI SMKN 1 Purwoasri",
+            "main": "main.js",
+            "scripts": {
+              "dist": "electron-builder --mac dmg"
+            },
+            "build": {
+              "appId": "id.sch.smkn1purwoasri.classroomai",
+              "productName": "Classroom AI",
+              "mac": {
+                "target": [
+                  {
+                    "target": "dmg",
+                    "arch": ["x64", "arm64"]
+                  }
+                ],
+                "icon": "build/icon.png",
+                "category": "public.app-category.education"
+              }
+            },
+            "devDependencies": {
+              "electron": "^31.0.0",
+              "electron-builder": "^24.13.3"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > mac-app/main.js
+          const { app, BrowserWindow, session } = require('electron');
+
+          const APP_URL = 'https://jamils80.github.io/manajemen-classroom-ai/';
+
+          function createWindow() {
+            const defaultUA = session.defaultSession.getUserAgent();
+            const cleanUA = defaultUA.replace(/Electron\/[0-9\.]+\s?/g, '');
+
+            const win = new BrowserWindow({
+              width: 1280,
+              height: 800,
+              minWidth: 800,
+              minHeight: 600,
+              title: 'Classroom AI',
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true
+              }
+            });
+
+            win.maximize();
+            win.webContents.setUserAgent(cleanUA);
+            win.loadURL(APP_URL);
+
+            win.webContents.setWindowOpenHandler(() => {
+              return {
+                action: 'allow',
+                overrideBrowserWindowOptions: {
+                  width: 500,
+                  height: 680,
+                  webPreferences: {
+                    nodeIntegration: false,
+                    contextIsolation: true
+                  }
+                }
+              };
+            });
+          }
+
+          app.whenReady().then(() => {
+            createWindow();
+            app.on('activate', () => {
+              if (BrowserWindow.getAllWindows().length === 0) createWindow();
+            });
+          });
+
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          EOF
+
+      - name: Install Dependencies & Build macOS Installer (.dmg)
+        working-directory: mac-app
+        run: |
+          npm install
+          CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist
+
+      - name: Upload macOS Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Manajemen-Classroom-AI-macOS-Installer
+          path: mac-app/dist/*.dmg
