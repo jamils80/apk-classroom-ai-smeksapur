@@ -109,15 +109,18 @@ jobs:
                 package id.sch.smkn1purwoasri.classroomai;
 
                 import android.annotation.SuppressLint;
+                import android.app.Dialog;
                 import android.app.DownloadManager;
                 import android.content.Intent;
                 import android.net.Uri;
                 import android.os.Bundle;
                 import android.os.Environment;
+                import android.os.Message;
                 import android.webkit.CookieManager;
                 import android.webkit.URLUtil;
                 import android.webkit.ValueCallback;
                 import android.webkit.WebChromeClient;
+                import android.webkit.WebResourceRequest;
                 import android.webkit.WebSettings;
                 import android.webkit.WebView;
                 import android.webkit.WebViewClient;
@@ -165,20 +168,19 @@ jobs:
                         settings.setUseWideViewPort(true);
                         settings.setSupportMultipleWindows(true);
                         settings.setJavaScriptCanOpenWindowsAutomatically(true);
-                        // Menyamarkan WebView agar autentikasi Google tidak diblokir
                         settings.setUserAgentString(settings.getUserAgentString().replace("; wv", ""));
 
                         CookieManager cookieManager = CookieManager.getInstance();
                         cookieManager.setAcceptCookie(true);
                         cookieManager.setAcceptThirdPartyCookies(webView, true);
-            
+
                         webView.setWebViewClient(new WebViewClient() {
-                        @Override
-                        public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
-                            view.loadUrl(request.getUrl().toString());
-                            return true;
-                        }
-                    });
+                            @Override
+                            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                                view.loadUrl(request.getUrl().toString());
+                                return true;
+                            }
+                        });
 
                         webView.setWebChromeClient(new WebChromeClient() {
                             @Override
@@ -194,6 +196,46 @@ jobs:
                                     fileUploadCallback = null;
                                     return false;
                                 }
+                                return true;
+                            }
+
+                            @Override
+                            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                                WebView popupWebView = new WebView(MainActivity.this);
+                                WebSettings popupSettings = popupWebView.getSettings();
+                                popupSettings.setJavaScriptEnabled(true);
+                                popupSettings.setDomStorageEnabled(true);
+                                popupSettings.setDatabaseEnabled(true);
+                                popupSettings.setJavaScriptCanOpenWindowsAutomatically(true);
+                                popupSettings.setUserAgentString(settings.getUserAgentString());
+
+                                CookieManager cm = CookieManager.getInstance();
+                                cm.setAcceptCookie(true);
+                                cm.setAcceptThirdPartyCookies(popupWebView, true);
+
+                                Dialog dialog = new Dialog(MainActivity.this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                                dialog.setContentView(popupWebView);
+                                dialog.show();
+
+                                popupWebView.setWebChromeClient(new WebChromeClient() {
+                                    @Override
+                                    public void onCloseWindow(WebView window) {
+                                        dialog.dismiss();
+                                        window.destroy();
+                                    }
+                                });
+
+                                popupWebView.setWebViewClient(new WebViewClient() {
+                                    @Override
+                                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                                        v.loadUrl(request.getUrl().toString());
+                                        return true;
+                                    }
+                                });
+
+                                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                                transport.setWebView(popupWebView);
+                                resultMsg.sendToTarget();
                                 return true;
                             }
                         });
@@ -278,8 +320,8 @@ jobs:
                         applicationId "id.sch.smkn1purwoasri.classroomai"
                         minSdk 23
                         targetSdk 34
-                        versionCode 2
-                        versionName "2.0"
+                        versionCode 3
+                        versionName "2.1"
                     }
                     buildTypes {
                         release {
@@ -308,7 +350,7 @@ jobs:
                 p = pathlib.Path(path)
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(textwrap.dedent(content).strip() + "\n", encoding="utf-8")
-            print("Semua file proyek WebView v2.0 berhasil dibuat.")
+            print("Semua file proyek WebView v2.1 berhasil dibuat.")
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
           rm -rf app/src/main/res/drawable-nodpi/*
@@ -325,10 +367,10 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename APK Output
-        run: cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur-v2.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk Manajemen-Classroom-AI-Smeksapur-v2.1.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Manajemen-Classroom-AI-Smeksapur-v2-APK
-          path: Manajemen-Classroom-AI-Smeksapur-v2.apk
+          name: Manajemen-Classroom-AI-Smeksapur-v2.1-APK
+          path: Manajemen-Classroom-AI-Smeksapur-v2.1.apk
