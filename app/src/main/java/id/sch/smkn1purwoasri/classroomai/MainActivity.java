@@ -1,67 +1,114 @@
 package id.sch.smkn1purwoasri.classroomai;
 
+import android.annotation.SuppressLint;
+import android.app.DownloadManager;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.view.Gravity;
+import android.os.Environment;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.browser.customtabs.CustomTabColorSchemeParams;
-import androidx.browser.customtabs.CustomTabsIntent;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TARGET_URL = "https://jamils80.github.io/manajemen-classroom-ai/";
+    private static final String URL_CLASSROOM_AI = "https://jamils80.github.io/manajemen-classroom-ai/";
+    private WebView webView;
+    private long backPressedTime = 0;
+    private ValueCallback<Uri[]> fileUploadCallback;
 
+    private final ActivityResultLauncher<Intent> filePickerLauncher =
+        registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (fileUploadCallback == null) return;
+            Uri[] results = null;
+            if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                String dataString = result.getData().getDataString();
+                if (dataString != null) {
+                    results = new Uri[]{Uri.parse(dataString)};
+                }
+            }
+            fileUploadCallback.onReceiveValue(results);
+            fileUploadCallback = null;
+        });
+
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Tampilan tombol cadangan agar APK tidak pernah tertutup sendiri saat dibuka ulang
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(48, 48, 48, 48);
+        webView = new WebView(this);
+        setContentView(webView);
 
-        TextView title = new TextView(this);
-        title.setText("Manajemen Classroom AI\nSMKN 1 Purwoasri");
-        title.setTextSize(20);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, 32);
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
 
-        Button btnOpen = new Button(this);
-        btnOpen.setText("Buka Aplikasi Classroom AI");
-        btnOpen.setOnClickListener(v -> launchClassroomAI());
+        webView.setWebViewClient(new WebViewClient());
 
-        layout.addView(title);
-        layout.addView(btnOpen);
-        setContentView(layout);
+        webView.setWebChromeClient(new WebChromeClient() {
+            // Mendukung unggah file / lampiran tugas
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (fileUploadCallback != null) {
+                    fileUploadCallback.onReceiveValue(null);
+                }
+                fileUploadCallback = filePathCallback;
+                Intent intent = fileChooserParams.createIntent();
+                try {
+                    filePickerLauncher.launch(intent);
+                } catch (Exception e) {
+                    fileUploadCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
 
-        // Buka otomatis saat aplikasi dijalankan
-        launchClassroomAI();
-    }
+        // Mendukung download file CSV/Excel/PDF
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            request.setMimeType(mimeType);
+            request.addRequestHeader("cookie", CookieManager.getInstance().getCookie(url));
+            request.addRequestHeader("User-Agent", userAgent);
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+            request.setTitle(fileName);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm != null) {
+                dm.enqueue(request);
+                Toast.makeText(this, "Mengunduh file ke folder Download...", Toast.LENGTH_SHORT).show();
+            }
+        });
 
-    private void launchClassroomAI() {
-        Uri uri = Uri.parse(TARGET_URL);
-        CustomTabColorSchemeParams colorParams = new CustomTabColorSchemeParams.Builder()
-                .setToolbarColor(Color.parseColor("#0D6EFD"))
-                .build();
+        webView.loadUrl(URL_CLASSROOM_AI);
 
-        CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
-                .setDefaultColorSchemeParams(colorParams)
-                .setShowTitle(true)
-                .setUrlBarHidingEnabled(true)
-                .build();
-
-        try {
-            customTabsIntent.intent.setPackage("com.android.chrome");
-            customTabsIntent.launchUrl(this, uri);
-        } catch (Exception e) {
-            Intent browserIntent = new Intent(Intent.ACTION_VIEW, uri);
-            startActivity(browserIntent);
-        }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack();
+                } else if (System.currentTimeMillis() - backPressedTime < 2000) {
+                    finish();
+                } else {
+                    backPressedTime = System.currentTimeMillis();
+                    Toast.makeText(MainActivity.this, "Tekan kembali sekali lagi untuk keluar", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 }
