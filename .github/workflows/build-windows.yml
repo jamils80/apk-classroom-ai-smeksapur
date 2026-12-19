@@ -1,0 +1,155 @@
+name: Build Installer Windows Manajemen Classroom AI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Unduh & Konversi Logo SMK ke Format ICO (.ico)
+        shell: bash
+        run: |
+          mkdir -p win-app/build
+          DRIVE_ID="1KZZymSyz_c9hLLoV2Rcx5_VrabMre6Db"
+          curl -fL -A "Mozilla/5.0" "https://drive.usercontent.google.com/download?id=${DRIVE_ID}&export=download&confirm=t" -o win-app/build/raw_logo || true
+          if ! file win-app/build/raw_logo | grep -qiE "image|PNG|JPEG"; then
+            curl -fL -A "Mozilla/5.0" "https://drive.google.com/uc?export=download&id=${DRIVE_ID}" -o win-app/build/raw_logo || true
+          fi
+          pip install -q pillow
+          python -c '
+          import os, glob
+          from PIL import Image
+          candidates = ["win-app/build/raw_logo"] + glob.glob("**/*logo*.png", recursive=True) + glob.glob("**/*logo*.jpg", recursive=True)
+          saved = False
+          for path in candidates:
+              if os.path.isfile(path) and os.path.getsize(path) > 500:
+                  try:
+                      img = Image.open(path).convert("RGBA")
+                      img.save("win-app/build/icon.ico", format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+                      print("BERHASIL membuat icon.ico dari:", path)
+                      saved = True
+                      break
+                  except Exception as e:
+                      print("Gagal:", path, e)
+          if not saved:
+              raise RuntimeError("Logo tidak ditemukan!")
+          '
+
+      - name: Siapkan Proyek Electron & Installer
+        shell: bash
+        run: |
+          cat << 'EOF' > win-app/package.json
+          {
+            "name": "manajemen-classroom-ai",
+            "version": "2.1.0",
+            "description": "Aplikasi Desktop Manajemen Classroom AI SMKN 1 Purwoasri",
+            "main": "main.js",
+            "scripts": {
+              "dist": "electron-builder --win nsis"
+            },
+            "build": {
+              "appId": "id.sch.smkn1purwoasri.classroomai",
+              "productName": "Classroom AI",
+              "win": {
+                "target": [
+                  {
+                    "target": "nsis",
+                    "arch": ["x64"]
+                  }
+                ],
+                "icon": "build/icon.ico"
+              },
+              "nsis": {
+                "oneClick": false,
+                "allowToChangeInstallationDirectory": true,
+                "createDesktopShortcut": true,
+                "createStartMenuShortcut": true,
+                "shortcutName": "Classroom AI"
+              }
+            },
+            "devDependencies": {
+              "electron": "^31.0.0",
+              "electron-builder": "^24.13.3"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > win-app/main.js
+          const { app, BrowserWindow, session } = require('electron');
+
+          const APP_URL = 'https://jamils80.github.io/manajemen-classroom-ai/';
+
+          function createWindow() {
+            // Hapus jejak Electron dari User-Agent agar login Google tidak diblokir
+            const defaultUA = session.defaultSession.getUserAgent();
+            const cleanUA = defaultUA.replace(/Electron\/[0-9\.]+\s?/g, '');
+
+            const win = new BrowserWindow({
+              width: 1280,
+              height: 800,
+              minWidth: 800,
+              minHeight: 600,
+              title: 'Classroom AI',
+              autoHideMenuBar: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true
+              }
+            });
+
+            win.maximize();
+            win.webContents.setUserAgent(cleanUA);
+            win.loadURL(APP_URL);
+
+            // Tangani popup login Google (@belajar.id) agar tetap di dalam aplikasi
+            win.webContents.setWindowOpenHandler(({ url }) => {
+              return {
+                action: 'allow',
+                overrideBrowserWindowOptions: {
+                  width: 500,
+                  height: 680,
+                  autoHideMenuBar: true,
+                  webPreferences: {
+                    nodeIntegration: false,
+                    contextIsolation: true
+                  }
+                }
+              };
+            });
+          }
+
+          app.whenReady().then(() => {
+            createWindow();
+            app.on('activate', () => {
+              if (BrowserWindow.getAllWindows().length === 0) createWindow();
+            });
+          });
+
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          EOF
+
+      - name: Install Dependencies & Build Windows Installer (.exe)
+        working-directory: win-app
+        run: |
+          npm install
+          npm run dist
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Manajemen-Classroom-AI-Windows-Installer
+          path: win-app/dist/*.exe
