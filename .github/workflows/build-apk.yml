@@ -163,7 +163,15 @@ jobs:
                         settings.setMediaPlaybackRequiresUserGesture(false);
                         settings.setLoadWithOverviewMode(true);
                         settings.setUseWideViewPort(true);
+                        settings.setSupportMultipleWindows(true);
+                        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+                        // Menyamarkan WebView agar autentikasi Google tidak diblokir
+                        settings.setUserAgentString(settings.getUserAgentString().replace("; wv", ""));
 
+                        CookieManager cookieManager = CookieManager.getInstance();
+                        cookieManager.setAcceptCookie(true);
+                        cookieManager.setAcceptThirdPartyCookies(webView, true);
+            
                         webView.setWebViewClient(new WebViewClient());
 
                         webView.setWebChromeClient(new WebChromeClient() {
