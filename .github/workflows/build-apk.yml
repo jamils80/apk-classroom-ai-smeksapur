@@ -172,7 +172,13 @@ jobs:
                         cookieManager.setAcceptCookie(true);
                         cookieManager.setAcceptThirdPartyCookies(webView, true);
             
-                        webView.setWebViewClient(new WebViewClient());
+                        webView.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                            view.loadUrl(request.getUrl().toString());
+                            return true;
+                        }
+                    });
 
                         webView.setWebChromeClient(new WebChromeClient() {
                             @Override
