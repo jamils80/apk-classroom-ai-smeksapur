@@ -177,7 +177,17 @@ jobs:
                         webView.setWebViewClient(new WebViewClient() {
                             @Override
                             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                                view.loadUrl(request.getUrl().toString());
+                                String url = request.getUrl().toString();
+                                if (url.contains("docs.google.com/spreadsheets") || url.contains("drive.google.com") || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+                                    try {
+                                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                                        startActivity(intent);
+                                    } catch (Exception e) {
+                                        Toast.makeText(MainActivity.this, "Tidak ada aplikasi untuk membuka tautan ini", Toast.LENGTH_SHORT).show();
+                                    }
+                                    return true;
+                                }
+                                view.loadUrl(url);
                                 return true;
                             }
                         });
@@ -228,7 +238,19 @@ jobs:
                                 popupWebView.setWebViewClient(new WebViewClient() {
                                     @Override
                                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                                        v.loadUrl(request.getUrl().toString());
+                                        String url = request.getUrl().toString();
+                                        if (url.contains("docs.google.com/spreadsheets") || url.contains("drive.google.com") || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+                                            try {
+                                                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                                                startActivity(intent);
+                                            } catch (Exception e) {
+                                                Toast.makeText(MainActivity.this, "Tidak ada aplikasi untuk membuka tautan ini", Toast.LENGTH_SHORT).show();
+                                            }
+                                            dialog.dismiss();
+                                            v.destroy();
+                                            return true;
+                                        }
+                                        v.loadUrl(url);
                                         return true;
                                     }
                                 });
