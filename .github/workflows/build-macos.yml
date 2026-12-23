@@ -23,7 +23,7 @@ jobs:
           if ! file mac-app/build/raw_logo | grep -qiE "image|PNG|JPEG"; then
             curl -fL -A "Mozilla/5.0" "https://drive.google.com/uc?export=download&id=${DRIVE_ID}" -o mac-app/build/raw_logo || true
           fi
-          pip3 install -q pillow
+          pip3 install -q --break-system-packages pillow
           python3 -c '
           from PIL import Image
           img = Image.open("mac-app/build/raw_logo").convert("RGBA").resize((512, 512), Image.Resampling.LANCZOS)
