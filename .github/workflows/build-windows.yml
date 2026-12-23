@@ -36,8 +36,8 @@ jobs:
           for path in candidates:
               if os.path.isfile(path) and os.path.getsize(path) > 500:
                   try:
-                      img = Image.open(path).convert("RGBA")
-                      img.save("win-app/build/icon.ico", format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+                      img = Image.open(path).convert("RGBA").resize((256, 256), Image.Resampling.LANCZOS)
+                      img.save("win-app/build/icon.ico", format="ICO")
                       print("BERHASIL membuat icon.ico dari:", path)
                       saved = True
                       break
